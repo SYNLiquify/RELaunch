@@ -8,7 +8,7 @@ Each release comes in two builds: **online** and **offline** (goes online only f
 
 ## Changelog
 
-The full notes for each version are on the [releases page](https://github.com/SYNLiquify/cleanyourtv/releases).
+The full notes for each version are on the [releases page](https://github.com/SYNLiquify/RELaunch/releases).
 
 ### 0.6.3 (November 10, 2026)
 - **Dim screen.** A new tile in the Settings panel dims the screen over any app up to 80%. Compact, remove, or move it.
@@ -19,7 +19,7 @@ The full notes for each version are on the [releases page](https://github.com/SY
 - **New icon and banner.**
 - **Faster and lighter.** Smoother movement along the dock over Nuvio suggestions, no weather downloads while you’re in other apps, fewer GitHub calls, a 2 MB smaller download, and no leftover background threads.
 - **Japanese everywhere.** The lunar date now has Japanese too.
-- **Mainline.** The latest launcher fixes from the main CleanYourTV repo, listed in the [release notes](https://github.com/SYNLiquify/cleanyourtv/releases/tag/launcher-6061).
+- **Mainline.** The latest launcher fixes from the main CleanYourTV repo, listed in the [release notes](https://github.com/SYNLiquify/RELaunch/releases/tag/launcher-6061).
 
 ### 0.6.2 (November 10, 2026)
 - **Nuvio suggestions on Home.** Popular movies and series fill the background while the dock has focus, with **Open in Nuvio** one press up, and a toggle in Settings (online build only).
@@ -28,7 +28,7 @@ The full notes for each version are on the [releases page](https://github.com/SY
 - **A tidier Settings.** New groups, search, notes under each row, and Back returns to the row you came from.
 - **Storage labels updated.** Storage was rescanned and its labels updated for the new features.
 - **Weather fix.** The weather no longer disappears after the TV wakes up or after a while of inactivity.
-- **Mainline.** The latest launcher fixes from the main CleanYourTV repo, listed in the [release notes](https://github.com/SYNLiquify/cleanyourtv/releases/tag/launcher-5927).
+- **Mainline.** The latest launcher fixes from the main CleanYourTV repo, listed in the [release notes](https://github.com/SYNLiquify/RELaunch/releases/tag/launcher-5927).
 
 ### 0.6.1 (November 6, 2026)
 - **Quick settings panel, redesigned in the Google TV style.** The remote's Settings button opens a slim glass panel with the date and time, a round button for the TV's settings, and Display, Network, Apps and Launcher settings as tiles on a soft drop shadow.
@@ -52,7 +52,7 @@ The first release, on top of the Apple TV-style home, highlight colors, Continue
 - **Fixed the downloaded update staying in storage.** The APK is now removed once it’s installed.
 - **Date and weather on one line.** They fit in any language, and long lines shrink instead of being cut off.
 - **Settings navigation fixes.** Up and Down stop at the ends of a page, notes show in full, and right-to-left language names line up.
-- **Mainline.** Built on the main CleanYourTV repo's launcher 3.4, with its fixes listed in the [release notes](https://github.com/SYNLiquify/cleanyourtv/releases/tag/launcher-5364).
+- **Mainline.** Built on the main CleanYourTV repo's launcher 3.4, with its fixes listed in the [release notes](https://github.com/SYNLiquify/RELaunch/releases/tag/launcher-5364).
 
 ## Screenshots
 
