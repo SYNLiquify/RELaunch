@@ -55,6 +55,8 @@ final class WallpaperPlayer {
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private final TextView caption;
     private final Map<String, String> names;
+    /** The grid is scrolled away from the dock, so the caption is faded out (scrolledAway). */
+    private boolean captionAway;
     /** wallpaper_moods: the collection's groups by time of day; empty rotates through all of it. */
     private final Map<String, Set<String>> moods;
     /** config.xml latitude and longitude for the sun's times, and today's {sunrise, sunset} once worked out. */
@@ -116,9 +118,9 @@ final class WallpaperPlayer {
                 root.setBackground(null);
                 displayed = first.getName();
                 showCaption(false);
-                if (!displayed.equals(previous)) {
-                    preferences.edit().putString("image", displayed)
-                            .putLong("changed", System.currentTimeMillis()).apply();
+                long now = System.currentTimeMillis();
+                if (!displayed.equals(previous) && WallpaperRotation.clockSet(now)) {
+                    preferences.edit().putString("image", displayed).putLong("changed", now).apply();
                 }
                 return;
             }
@@ -167,6 +169,9 @@ final class WallpaperPlayer {
 
     void update() {
         if (!active || closed || loading || files.isEmpty()) return;
+        // Before network time arrives a TV without a clock battery reads 1970: changing now would flip the picture
+        // at boot and again once the clock is set. The picture from showFirst stays until the time is real.
+        if (!WallpaperRotation.clockSet(System.currentTimeMillis()) && !displayed.isEmpty()) return;
         String previous = preferences.getString("image", "");
         // A picture outside the time of day's group (the group changed) is replaced at once, not after the interval.
         List<File> playable = playable();
@@ -195,9 +200,9 @@ final class WallpaperPlayer {
                 show(bitmap);
                 displayed = next.getName();
                 showCaption(true);
-                if (!displayed.equals(previous) || changed == 0) {
-                    preferences.edit().putString("image", displayed)
-                            .putLong("changed", System.currentTimeMillis()).apply();
+                long now = System.currentTimeMillis();
+                if ((!displayed.equals(previous) || changed == 0) && WallpaperRotation.clockSet(now)) {
+                    preferences.edit().putString("image", displayed).putLong("changed", now).apply();
                 }
             });
         });
@@ -233,8 +238,24 @@ final class WallpaperPlayer {
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         params.topMargin = Math.round(137 * dp) - pad;
         params.setMarginEnd(Math.round(62 * dp) - pad);
-        root.addView(text, params);
+        // In a holder of its own, so scrolling can fade it (scrolledAway) without fighting the picture-change fade.
+        FrameLayout holder = new FrameLayout(context);
+        holder.addView(text, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(holder, params);
         return text;
+    }
+
+    /**
+     * Home scrolled away from the dock (true) or back to it (false). The caption sits on the screen, not in the
+     * grid, so rows scrolled up under it would put the text over the tiles: it fades out while the grid is scrolled.
+     */
+    void scrolledAway(boolean away) {
+        if (caption == null || away == captionAway) return;
+        captionAway = away;
+        View holder = (View) caption.getParent();
+        holder.animate().cancel();
+        holder.animate().alpha(away ? 0f : 1f).setDuration(away ? 150 : 300).start();
     }
 
     /** The displayed picture's name, faded across a change; a picture without a name hides the caption. */
@@ -280,7 +301,11 @@ final class WallpaperPlayer {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(file.getPath(), options);
-            int width = options.outWidth, height = options.outHeight;
+            int degrees = WallpaperOrientation.degrees(file);
+            // A sideways-tagged photo is measured as it will stand once turned upright.
+            boolean sideways = WallpaperOrientation.sideways(degrees);
+            int width = sideways ? options.outHeight : options.outWidth;
+            int height = sideways ? options.outWidth : options.outHeight;
             if (width <= 0 || height <= 0) return null;
             int sample = WallpaperSize.sampleSize(width, height, this.width, this.height);
             if (!WallpaperSize.accepted(width / sample, height / sample)) return null;
@@ -293,9 +318,21 @@ final class WallpaperPlayer {
                 options.inTargetDensity = scale[1];
             }
             options.inPreferredConfig = bitmapConfig;
+            // Into sRGB once, here. A photo with an Adobe RGB or Display P3 profile otherwise keeps that colour space
+            // and the GPU converts the full-screen picture on every frame: ~90% late frames on a MiTV-MOOQ1 (Mali,
+            // Android 10) against 0% for the same picture without the profile.
+            options.inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
             options.inMutable = dimColor != 0;
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
+            if (degrees != 0) {
+                decoded = WallpaperOrientation.apply(decoded, degrees);
+                if (dimColor != 0 && !decoded.isMutable()) {
+                    Bitmap mutable = decoded.copy(decoded.getConfig(), true);
+                    decoded.recycle();
+                    decoded = mutable;
+                }
+            }
             if (dimColor != 0) new Canvas(decoded).drawColor(dimColor);
             // One copy in GPU memory instead of a software bitmap plus its texture; the decode stays off the UI
             // thread for rotations, and Home's return no longer uploads 4-8 MB to the GPU.

@@ -116,6 +116,15 @@ def address_problem(word):
     if "/" in word:
         return ("that is a path, not the TV's address: give the IP (or IP:port) alone, without the / or "
                 "the page it opens, e.g.  tools/venv/bin/python -I tools/relay.py <tv ip>")
+    # A bracketed IPv6 address has to close its bracket, and only `:port` may follow it: the relay started
+    # for `[fe80::1` and printed "-> [fe80::1:5555", and `[fe80::1]x:5877` lost both the x and the port and
+    # forwarded to 5555. Both are arguments this script cannot use, reported the way the URL and the path
+    # above are. adb-closed.py and philips-api.py name the same two shapes (#4377, #4385).
+    if word.startswith("["):
+        end = word.find("]")
+        if end == -1 or (word[end + 1:] and not word[end + 1:].startswith(":")):
+            return ("that is not the TV's address: an IPv6 address goes in brackets, closed, with only "
+                    "a port after them, e.g.  tools/venv/bin/python -I tools/relay.py [2001:db8::1]:5555")
     return None
 
 
@@ -135,6 +144,9 @@ def main():
                    help="the TV's ADB port (default: the port in the address, else $TV_PORT, else 5555)")
     p.add_argument("--port", type=int, default=15555, help="local port to listen on (default 15555; 0 picks one)")
     args = p.parse_args()
+    # Stripped as tv.py strips TV_HOST: a copied address with a space or newline around it is still that
+    # address, not a host name the relay starts for and no client can reach.
+    args.tv_host = (args.tv_host or "").strip()
     if not args.tv_host:
         p.error("give the TV's IP address, e.g.  tools/venv/bin/python -I tools/relay.py 192.168.1.50")
     # Before the port is read out of it, so a URL's "//<tv ip>" is not answered as a port fragment and a
@@ -153,6 +165,11 @@ def main():
     # The same order as tv.py and adb-closed.py (#997). With 5555 fixed, a TV whose adbd has a port of its
     # own (5877 on the Wanbo T6R Max) was relayed to 5555 whatever TV_HOST and TV_PORT said.
     args.tv_host, endpoint_port = split_host_port(args.tv_host)
+    if not args.tv_host:
+        # ":5555" or "[]:5555": the relay started and printed "-> :5555", and only a client that connected
+        # was told the TV could not be reached.
+        p.error("there is no address before the port: give the TV's IP, e.g.  "
+                "tools/venv/bin/python -I tools/relay.py 192.168.1.50:5555")
     port_from_env = args.tv_port is None and not endpoint_port and bool(os.environ.get("TV_PORT"))
     if args.tv_port is None:
         port_str = endpoint_port or os.environ.get("TV_PORT") or "5555"
@@ -165,7 +182,11 @@ def main():
     # TV_HOST=127.0.0.1 TV_PORT=15555 exported for the tools, then the relay started in that same terminal: that
     # TV_PORT is a relay's (this one's, or the one TV_HOST points at), not the TV's, and with the TV's IP given
     # the relay would forward to IP:15555.
-    env_host = split_host_port(os.environ.get("TV_HOST", ""))[0]
+    # Stripped as adb-closed.py strips it: an address copied with a space or newline around it is that
+    # address for args.tv_host above and for tv.py, so reading the exported one raw made this TV_HOST look
+    # like another machine: `TV_HOST=" 127.0.0.1 " TV_PORT=15555 relay.py <tv ip> --port 15556` passed the
+    # check below and forwarded the TV's IP to 15555, the port a relay listens on, not the TV's 5555.
+    env_host = split_host_port((os.environ.get("TV_HOST") or "").strip())[0]
     local = this_computer(args.tv_host)
     if port_from_env and (args.tv_port == args.port or (this_computer(env_host) and not local)):
         p.error(f"TV_PORT={args.tv_port} is a relay's port, set for the tools: unset TV_HOST TV_PORT in this "
