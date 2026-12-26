@@ -7,7 +7,6 @@ import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import java.util.Collections;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 
 /**
  * Maps the remote's Input button to the system input switcher, from any app. Remotes such as the Chromecast voice
@@ -22,7 +21,6 @@ public class InputKeyService extends AccessibilityService {
     private static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
 
     private int[] inputKeycodes = new int[0];
-    private Config config;
     private Map<Integer, String> appKeys = Collections.emptyMap();
     private Map<Integer, String> appScancodes = Collections.emptyMap();
     private Map<Integer, String> holdAppKeys = Collections.emptyMap();
@@ -46,7 +44,7 @@ public class InputKeyService extends AccessibilityService {
         ScreenDim.apply(this);   // this fork: the Dim screen layer, when HomeKeyService is not running
         Updates.noticeIfUpdated(this, true);   // bound again right after an update, like HomeKeyService
         // From config.xml or a theme's config.json; theme.sh rebinds this service after a push.
-        config = Config.load(this);
+        Config config = Config.load(this);
         // restore_key_services: note that this helper runs, so Home can put it back after a force stop.
         repairRecord = config.restoreKeyServices;
         if (repairRecord) ServiceRepair.connected(this, getClass());
@@ -69,11 +67,6 @@ public class InputKeyService extends AccessibilityService {
         return false;
     }
 
-    /** True when the stock input switcher must open: no vendor panel is configured or it did not start. */
-    static boolean needsInputsFallback(String panelService, BooleanSupplier openPanel) {
-        return panelService.isEmpty() || !openPanel.getAsBoolean();
-    }
-
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
@@ -87,10 +80,7 @@ public class InputKeyService extends AccessibilityService {
         if (!isInputKey(event.getKeyCode())) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
             try {
-                if (needsInputsFallback(config.sourcePanelService, () -> MainActivity.openSourcePanel(this,
-                        config.sourcePanelService, config.sourcePanelAction, config.sourcePanelExtra))) {
-                    startActivity(new Intent(ACTION_VIEW_INPUTS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                }
+                startActivity(new Intent(ACTION_VIEW_INPUTS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (ActivityNotFoundException | SecurityException ignored) {
             }
         }
